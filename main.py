@@ -1,12 +1,13 @@
-import os,json
+import json,os
 from statistics import median as m
-for f in os.scandir(os.getenv('MAKEFUN_INPUT_DIR','/input')):
- d=json.load(open(f));t=d['timestamps'];v=d['values'];z=min(.3,m(v)*.4);t,v=zip(*[(x,y)for x,y in zip(t,v)if y>z]);n=len(t);o=None;l=0
- if n<15 or t[-1]-t[0]<14:l=1
+L='no_change insufficient_data spike_recovery sustained_rise step_stable'.split()
+for f in os.scandir(os.getenv('MAKEFUN_INPUT_DIR')):
+ d=json.load(open(f));t,v=d['timestamps'],d['values'];n=len(v);h=n//2
+ e=m(v);a=[t[i]for i in range(n)if v[i]>.3]
+ if len(a)<15 or a[-1]-a[0]<14:l=1;o=None
  else:
-  e=[sorted(v[max(0,i-2):i+3])[-2]for i in range(n)];b=m(e[:n//2]);l=2 if m(e[-5:])<max(e)*.75 else 3 if m(e[-5:])>m(e[-max(10,n//4):-5])*1.15 else 4
-  h=[i for i in range(6,n-2)if t[i]-t[0]>=10 and min(e[i:i+3])>b*(1.3 if l==3 else 1.15)]
-  if h:
-   j=max(i for i in h if e[i-1]<=b*1.15)if l==4 else h[0];o=(t[j-1]+t[j])/2
-  else:l=0
- open(os.getenv('MAKEFUN_OUTPUT_DIR','/output')+'/'+f.name[:-3]+'.out','w').write(json.dumps(dict(label=['no_change','insufficient_data','spike_recovery','sustained_rise','step_stable'][l],onset_time=o)))
+  b=m(v[:h]);y=m(v[h:]);x=max(v);j=v.index(x)
+  if x>1.8*b and m(v[-3:])<.6*x:l=2;o=t[j]
+  elif y<1.15*b or sum((v[i]<e)!=(v[i-1]<e)for i in range(1,n))>20:l=0;o=None
+  else:o=t[next((i for i in range(n-9)if min(v[i:i+10])>1.1*b),0)];l=3 if x>1.5*y else 4
+ json.dump({'label':L[l],'onset_time':o},open(os.getenv('MAKEFUN_OUTPUT_DIR')+'/'+f.name[:-2]+'out','w'))
